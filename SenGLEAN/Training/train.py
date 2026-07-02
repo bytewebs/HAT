@@ -76,11 +76,15 @@ def test_single(data, net_g, net_d, iters):
     metrics['SSIM'] = ssim_module(ms_fake_crop, ven_up_crop)
     metrics_bi['SSIM'] = ssim_module(ms_up_crop, ven_up_crop)
     
-    metrics['NIQE_RGB'] = niqe(ms_fake_crop[:,:3].flip(1)*255).mean().item()
-    metrics_bi['NIQE_RGB'] = niqe(ms_up_crop[:,:3].flip(1)*255).mean().item()
-    
-    metrics['NIQE_20m'] = niqe4(ms_fake_crop[:,4:7].flip(1)*255).mean().item()
-    metrics_bi['NIQE_20m'] = niqe4(ms_up_crop[:,4:7].flip(1)*255).mean().item()
+    if niqe_available:
+        metrics['NIQE_RGB'] = niqe(ms_fake_crop[:,:3].flip(1)*255).mean().item()
+        metrics_bi['NIQE_RGB'] = niqe(ms_up_crop[:,:3].flip(1)*255).mean().item()
+
+        metrics['NIQE_20m'] = niqe4(ms_fake_crop[:,4:7].flip(1)*255).mean().item()
+        metrics_bi['NIQE_20m'] = niqe4(ms_up_crop[:,4:7].flip(1)*255).mean().item()
+    else:
+        metrics['NIQE_RGB'] = metrics_bi['NIQE_RGB'] = float('nan')
+        metrics['NIQE_20m'] = metrics_bi['NIQE_20m'] = float('nan')
     
     metrics['SAM'] = sam_batch(ven_up_crop[:,:3].detach().cpu(), ms_fake_crop[:,:3].detach().cpu())
     metrics_bi['SAM'] = sam_batch(ven_up_crop[:,:3].detach().cpu(), ms_up_crop[:,:3].detach().cpu())
@@ -430,8 +434,12 @@ if __name__ == '__main__':
     usm_sharpener = USMSharp().to(device)
     ssim_module = SSIM(data_range=1, size_average=True, channel=8)
     ms_ssim_module = MS_SSIM(data_range=1, size_average=True, channel=8)
-    niqe = NIQE(s.ratio//2, './model/niqe_model.mat').to(device)
-    niqe4 = NIQE(s.ratio, './model/niqe_model.mat').to(device)
+    niqe_model_path = './model/niqe_model.mat'
+    niqe = NIQE(s.ratio//2, niqe_model_path).to(device)
+    niqe4 = NIQE(s.ratio, niqe_model_path).to(device)
+    niqe_available = os.path.exists(niqe_model_path)
+    if not niqe_available:
+        print(f'[warn] NIQE model not found at {niqe_model_path}; NIQE metrics will be reported as NaN.')
     disc_spec = args.disc_spec
     print("DS", disc_spec)
 
